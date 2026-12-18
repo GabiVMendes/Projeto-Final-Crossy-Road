@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dogui's Crossy Road</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="js/animacao.js"></script>
+    <script src="js/camera.js"></script>
+    <script src="js/spritesheet.js"></script>
+    <script src="js/teclado.js"></script>
+    <script src="js/dogui.js"></script>
+    <script src="js/ruas.js"></script>
+    <script src="js/carro.js"></script>
+    <script src="js/colisor.js"></script>
+    <script src="js/caminha.js"></script>
+    <script src="js/frutas.js"></script> 
+</head>
+<body>
+
+        <div class="capa">
+            <div class="titulo"><h1 class="dogui">Dogui's</h1><h2>Crossy Road</h2></div>
+            <img src="img/capa.png" width="640" height="640">
+        </div>  
+    
+        <div class="informacoes">
+            <h2>Sobre o jogo</h2>
+
+            <p>Dogui é um cãozinho rabugento que se cansou de passear e precisa muito voltar para casa e tirar sua 20ª soneca do dia.</p>
+            <p>Ajude Dogui a chegar em casa e tirar mais uma bela soneca!</p>
+
+            <div>
+                <h3>Controles:</h3>
+                <div class="detalhes">
+                    
+                    <img src="img/controles.png" width="200" height="170">
+
+                    <ul>
+                        <li> A / ←  - esquerda</li>
+                        <li> W / ↑  - seguir em frente</li>
+                        <li> S / ↓  - voltar</li>
+                        <li> D / →  - direita</li>
+                </ul>
+                </div>
+            </div>
+            <br>
+            <div>
+                <h3>Dificuldade:</h3>
+                <div class="detalhes">
+                    <img src="img/reiniciar.png" width="150" height="150">
+                    <div class="explicacao">
+                        <p>Se achar que dominou a fase ou que ela está muito difícil, é só reiniciar a página.</p>
+                        <p> Uma nova fase irá ser feita para você!</p>
+                    </div>
+                
+                </div>
+            </div>
+            <br>
+            <div>
+                <h3>Frutas:</h3>
+                <div class="detalhes">
+                    <img src="img/frutas.png" width="200" height="200">
+                    <div class="explicacao">
+                        <p>As vezes, frutas podem aparecer pela rua.</p>
+                        <p>Coma frutas para andar mais rápido!</p>
+                </div>
+                
+                </div>
+            </div>
+        </div>
+
+        <br>
+
+        <canvas id="canvas" width="700" height="500"></canvas>
+        
+        <br>
+        <br>
+
+        <footer>
+            <p>Feito por:</p>
+            <h3>Gabriela Valentim Dev</h3>
+        </footer>
+
+
+
+    <script>
+        // Guarda as imagens já carregadas (global, para o carregarjogo() enxergar)
+        var imagens = {};
+
+        carregarimagens();
+
+        function carregarimagens(){
+            var arquivos = {
+                dogui: 'Dogui.png',
+                grama: 'Grama.png',
+                carro: 'Carro.png',
+                rua: 'Rua.png',
+                caminha: 'Cama.png',
+                maca: 'Maca.png',
+                manga: 'Manga.png'
+          
+            };
+
+            var total = Object.keys(arquivos).length;
+            var carregadas = 0;
+
+            for (var nome in arquivos) {   // percorre arquivos (imagens ainda está vazio)
+                var img = new Image();
+                // só inicia o jogo quando todas as imagens terminarem de carregar
+                img.onload = function(){
+                    carregadas++;
+                    if (carregadas === total) carregarjogo();
+                };
+                img.src = 'img/' + arquivos[nome];
+                imagens[nome] = img;
+            }
+        }
+
+        // Sorteia um número inteiro entre min e max
+        function sortear(min, max) {
+            return Math.floor(min + Math.random() * (max - min + 1));
+        }
+
+        // Cria UM carro na rua "faixa", na posição x, com a velocidade daquela rua
+        function novoCarro(context, ruas, animacao, colisor, faixa, velocidade, x) {
+            var carro = new Carro(context, imagens.carro, imagens.grama, ruas);
+
+            carro.velocidade = velocidade;
+            carro.x = x;
+            // centraliza o carro dentro da rua (cada rua tem 100 px de altura)
+            carro.y = faixa + (100 - imagens.carro.height) / 2;
+
+            animacao.novoSprite(carro);
+            colisor.novoSprite(carro);
+            return carro;
+        }
+
+        function criacaoObstaculos(context, ruas, animacao, colisor) {
+            var larguraCarro = imagens.carro.width / 8;   // largura de 1 frame
+            var espacoMin = 190;   // menor distância entre dois carros da mesma rua (px)
+            var espacoMax = 450;   // maior distância (px)
+            var pistas = [];
+
+            // Cada rua tem a sua velocidade e controla o seu último carro
+            for (var i = 0; i < ruas.faixas.length; i++) {
+                var pista = {
+                    y: ruas.faixas[i],
+                    velocidade: sortear(120, 300),
+                    ultimo: null,
+                    espaco: sortear(espacoMin, espacoMax)
+                };
+
+                // Já começa com a rua cheia: coloca carros da direita para a esquerda
+                var x = sortear(400, 700); //posição x que o carro aparece
+                while (x > -larguraCarro) {
+                    pista.ultimo = novoCarro(context, ruas, animacao, colisor, pista.y, pista.velocidade, x);
+                    x -= larguraCarro + sortear(espacoMin, espacoMax);
+                }
+
+                pistas.push(pista);
+            }
+
+            var criadorObstaculos = {
+                processar: function() {
+                    for (var i = 0; i < pistas.length; i++) {
+                        var pista = pistas[i];
+
+                        // Quando o último carro já andou "espaco" pixels, entra o próximo
+                        if (pista.ultimo.x >= pista.espaco) {
+                            pista.ultimo = novoCarro(context, ruas, animacao, colisor, pista.y, pista.velocidade, -larguraCarro);
+                            pista.espaco = sortear(espacoMin, espacoMax);
+                        }
+                    }
+                }
+            };
+
+            animacao.novoProcessamento(criadorObstaculos);
+        };
+
+        /*
+        function pausarJogo() {
+            if (animacao.ligado) {
+                animacao.desligar();
+                ativarTiro(false);
+                context.save();
+                context.fillStyle = 'rgba(5, 11, 20, 0.45)';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.fillStyle = '#d8e6ef';
+                context.font = '700 40px Orbitron, sans-serif';
+                context.textAlign = 'center';
+                context.fillText('PAUSADO', canvas.width / 2, 240);
+                context.restore();
+            } else {
+                criadorInimigos.ultimoOvni = new Date().getTime();
+                animacao.ligar();
+                ativarTiro(true);
+            }
+        }*/
+
+        function carregarjogo(){
+            //Configurar Canvas:
+            var canvas = document.getElementById("canvas");
+            var context = canvas.getContext('2d');
+            var animacao = new Animacao(context);
+            var colisor = new Colisor();
+            var teclado = new Teclado(document);
+
+
+            //Objetos do jogo
+            var ruas = new Ruas(imagens.grama, imagens.rua, context);
+            var caminha = new Caminha(context, imagens.caminha, imagens.grama);
+            var dogui = new Dogui(context, teclado, imagens.dogui, imagens.grama);
+            var camera = new Camera(context, dogui, imagens.grama);
+            var frutas = new Frutas(context, imagens.grama, imagens.maca, imagens.manga);
+
+            
+            //redesenhar fundo
+            var fundo = {
+                atualizar: function(){},
+                desenhar: function(){
+                    // alinhado com o canvas
+                    context.drawImage(imagens.grama, 0, 0);
+                }
+            };
+
+            animacao.novoSprite(fundo);   // adicionado antes do Dogui para ficar atrás dele
+
+            //Ruas
+            animacao.novoSprite(ruas);
+            ruas.posicionar();
+
+            //Caminha
+            animacao.novoSprite(caminha);
+            colisor.novoSprite(caminha);
+
+            //Frutas
+            // só entra no jogo se o sorteio decidiu que vai ter fruta
+            if (frutas.posicionar()){
+                animacao.novoSprite(frutas);
+                colisor.novoSprite(frutas);
+            }
+
+            //Dogui            
+            animacao.novoSprite(dogui);
+            dogui.velocidade = 200; 
+            colisor.novoSprite(dogui);
+            dogui.posicionar();
+
+            //Carro
+            criacaoObstaculos(context, ruas, animacao, colisor);
+
+            //Animação
+            animacao.novoProcessamento(colisor);
+
+            //Camera
+            camera.posicionarCanvas();
+            animacao.camera = camera;
+            animacao.ligar();
+
+            
+        }
+
+        
+    </script>
+    
+    
+</body>
+</html>
